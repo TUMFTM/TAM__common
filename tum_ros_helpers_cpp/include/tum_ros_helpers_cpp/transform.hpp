@@ -14,30 +14,29 @@ namespace tam::ros
  * @param buffer Pointer to the tf2 buffer.
  * @param target The target frame.
  * @param source The source frame.
- * @param wait_interval_ms The interval to wait for the transform to be available (in milliseconds).
+ * @param poll_interval_ms Sleep slice between buffer checks so shutdown can interrupt the wait.
  * @return The transform between the target and source frames.
- * @note This function will block until the transform is available or the node is shut down.
+ * @note Blocks until the transform is available; throws if rclcpp is shut down first.
+ *       Requires a tf2_ros::TransformListener to be spinning (either via the node's executor
+ *       or constructed with spin_thread=true).
  */
 inline geometry_msgs::msg::TransformStamped wait_static_transform(
   rclcpp::Node * node_ptr, tf2_ros::Buffer * buffer, const std::string & target,
-  const std::string & source, int wait_interval_ms = 3000)
+  const std::string & source, int poll_interval_ms = 200)
 {
-  // Check for availability of transform
-  bool tf_wait = true;
-  while (tf_wait) {
-    try {
-      // Lookup transformation from source to target frame
-      buffer->lookupTransform(target, source, tf2::TimePointZero);
-      RCLCPP_INFO(node_ptr->get_logger(), "Transforms are available");
-      tf_wait = false;
-    } catch (tf2::TransformException & ex) {
-      // If the transform is not available, catch the exception and continue waiting
-      RCLCPP_ERROR(node_ptr->get_logger(), "Transform not available: %s", ex.what());
-      rclcpp::sleep_for(std::chrono::milliseconds(wait_interval_ms));
+  const auto poll = std::chrono::milliseconds(poll_interval_ms);
+  std::string err;
+  while (rclcpp::ok()) {
+    if (buffer->canTransform(target, source, tf2::TimePointZero, &err)) {
+      RCLCPP_INFO(
+        node_ptr->get_logger(), "Transform %s -> %s available", source.c_str(), target.c_str());
+      return buffer->lookupTransform(target, source, tf2::TimePointZero);
     }
+    RCLCPP_INFO(node_ptr->get_logger(), "Transform not yet available: %s", err.c_str());
+    err.clear();
+    rclcpp::sleep_for(poll);
   }
-  // Read the transforms from the buffer
-  return buffer->lookupTransform(target, source, tf2::TimePointZero);
+  throw std::runtime_error("Shutdown during wait_static_transform!");
 }
 /**
  * @brief transform tf2 transform to Eigen Isometry transform
