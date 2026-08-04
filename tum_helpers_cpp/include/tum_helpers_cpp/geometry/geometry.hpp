@@ -108,8 +108,8 @@ inline double calc_heading(
   return atan2(
     zero_axis[0] * dir[1] - zero_axis[1] * dir[0], zero_axis[0] * dir[0] + zero_axis[1] * dir[1]);
 }
-inline double to_deg(const double angle) { return angle * (180.0 / M_PIl); }
-inline double to_rad(const double angle) { return angle * (M_PIl / 180.0); }
+inline double to_deg(const double angle) { return angle * (180.0 / M_PI); }
+inline double to_rad(const double angle) { return angle * (M_PI / 180.0); }
 inline bool in_interval(const double value, const double interval_begin, const double interval_end)
 {
   if ((interval_begin > interval_end) && (interval_begin <= value || value <= interval_end)) {
